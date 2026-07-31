@@ -65,10 +65,14 @@ def evaluar(ind: "Individuo") -> None:
 
     for i, cliente_idx in enumerate(ruta_ids):
         tipo   = tipos[i] if i < len(tipos) else 0   # tramo i: nodo_prev → cliente_idx
-        nodo_dest = CLIENTES[cliente_idx]
+        nodo_dest = CLIENTES[cliente_idx]             # cliente_idx = POSICIÓN en la lista activa
 
-        km    = distancia(nodo_prev_id, cliente_idx, tipo)
-        horas = tiempo_horas(nodo_prev_id, cliente_idx, tipo)
+        # IMPORTANTE: distancia()/tiempo_horas() usan el ID ORIGINAL del cliente
+        # (el que está codificado en DIST_KM), no la posición dentro de CLIENTES.
+        # Si el usuario deselecciona clientes en la GUI, CLIENTES es un subconjunto
+        # y la posición ya NO coincide con el ID original — por eso se usa nodo_dest.id.
+        km    = distancia(nodo_prev_id, nodo_dest.id, tipo)
+        horas = tiempo_horas(nodo_prev_id, nodo_dest.id, tipo)
         temp  = temp_tramo(nodo_dest, hora_actual + horas / 2)
 
         # Contribución térmica del tramo (°C·h)
@@ -82,7 +86,7 @@ def evaluar(ind: "Individuo") -> None:
         costo_comb    += (km / 100.0) * CONSUMO_L100[tipo] * PRECIO_COMBUSTIBLE
 
         hora_actual += horas
-        nodo_prev_id = cliente_idx
+        nodo_prev_id = nodo_dest.id   # ID real, no la posición
 
     # Frescura final usando modelo exponencial
     frescura = 100.0 * math.exp(-K_DECAY * e_thermal)

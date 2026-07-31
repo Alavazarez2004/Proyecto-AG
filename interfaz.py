@@ -376,26 +376,47 @@ class App(ctk.CTk):
 
         colores_tramo = {0: AZUL_AGUA, 1: VERDE_VIVO, 2: NARANJA}
 
+        # ── Límites del área con margen, para que el mapa base no quede pegado ──
+        margen = 0.08
+        x_min, x_max = min(xs) - margen, max(xs) + margen
+        y_min, y_max = min(ys) - margen, max(ys) + margen
+        ax.set_xlim(x_min, x_max)
+        ax.set_ylim(y_min, y_max)
+
+        # ── Mapa base real (OpenStreetMap) ──────────────────────
+        # Requiere conexión a internet. Si falla (sin internet, firewall,
+        # límite de peticiones del servidor de mapas), se continúa sin
+        # mapa de fondo en vez de tronar la aplicación.
+        try:
+            import contextily as ctx
+            ctx.add_basemap(ax, crs="EPSG:4326",
+                             source=ctx.providers.OpenStreetMap.Mapnik,
+                             attribution=False)
+        except Exception as e:
+            print(f"[Aviso] No se pudo cargar el mapa base (¿sin internet?): {e}")
+
         # Dibujar segmentos
         for seg in range(len(mejor.s_order)):
             x1, y1 = xs[seg],   ys[seg]
             x2, y2 = xs[seg+1], ys[seg+1]
-            tipo = mejor.r_path[seg]
+            tipo = mejor.r_path[seg] if seg < len(mejor.r_path) else 0
             ax.annotate("", xy=(x2,y2), xytext=(x1,y1),
                         arrowprops=dict(arrowstyle="->",
-                                        color=colores_tramo[tipo], lw=1.5))
+                                        color=colores_tramo[tipo], lw=2.2))
 
         # Marcadores
-        ax.scatter([ORG.lon], [ORG.lat], color=ROJO_ALGA, s=90, zorder=5)
+        ax.scatter([ORG.lon], [ORG.lat], color=ROJO_ALGA, s=90, zorder=5,
+                   edgecolors="white", linewidths=0.8)
         ax.annotate(f"ORIGEN\n{ORG.nombre}", (ORG.lon, ORG.lat),
-                    fontsize=5.5, color=ROJO_ALGA,
+                    fontsize=5.5, color=ROJO_ALGA, fontweight="bold",
                     xytext=(3, 3), textcoords="offset points")
 
         for orden, idx in enumerate(mejor.s_order):
             n = CLIENTES[idx]
-            ax.scatter([n.lon], [n.lat], color=AZUL_AGUA, s=60, zorder=5)
+            ax.scatter([n.lon], [n.lat], color=AZUL_AGUA, s=60, zorder=5,
+                       edgecolors="white", linewidths=0.8)
             ax.annotate(f"{orden+1}·{n.nombre.split()[0]}",
-                        (n.lon, n.lat), fontsize=5.5, color=TEXTO,
+                        (n.lon, n.lat), fontsize=5.5, color=TEXTO, fontweight="bold",
                         xytext=(3, 3), textcoords="offset points")
 
         ax.set_title("Mejor Ruta Encontrada", color=AZUL_AGUA, fontsize=9,
@@ -403,7 +424,6 @@ class App(ctk.CTk):
         ax.set_xlabel("Longitud", fontsize=7)
         ax.set_ylabel("Latitud", fontsize=7)
         ax.tick_params(colors=GRIS_SUB, labelsize=6)
-        ax.grid(True, color="#1E3A4A", lw=0.5)
         for s in ax.spines.values(): s.set_edgecolor(AZUL_PROF)
 
     def _dibujar_comparativa(self, mejor: Individuo):
